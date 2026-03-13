@@ -1,0 +1,102 @@
+CREATE DATABASE QLDA;
+USE QLDA;
+
+CREATE TABLE NhanVien (
+    MaNV VARCHAR(5) NOT NULL,
+    HoNV VARCHAR(20) NOT NULL,
+    TenLot VARCHAR(20) NOT NULL,
+    TenNV VARCHAR(10) NOT NULL,
+    NgaySinh DATE NOT NULL,
+    DiaChi VARCHAR(100) NOT NULL,
+    Phai VARCHAR(5) NOT NULL,
+    Luong DECIMAL(10, 2) NOT NULL,
+    MaPB VARCHAR(5),
+    CONSTRAINT PK_NhanVien PRIMARY KEY (MaNV)
+);
+
+CREATE TABLE PhongBan (
+    MaPB VARCHAR(5) NOT NULL,
+    TenPB VARCHAR(50) NOT NULL,
+    TruongPhong VARCHAR(5),
+    NG_NhanChuc DATE NOT NULL,
+    CONSTRAINT PK_PhongBan PRIMARY KEY (MaPB),
+    CONSTRAINT FK_PhongBan_NhanVien FOREIGN KEY (TruongPhong) REFERENCES NhanVien(MaNV)
+);
+
+CREATE TABLE DeAn (
+    MaDA VARCHAR(5) NOT NULL,
+    TenDA VARCHAR(50) NOT NULL,
+    DDiem_DA VARCHAR(100) NOT NULL,
+    MaPB VARCHAR(5) NOT NULL,
+    CONSTRAINT PK_DeAn PRIMARY KEY (MaDA),
+    CONSTRAINT FK_DeAn_PhongBan FOREIGN KEY (MaPB) REFERENCES PhongBan(MaPB)
+);
+
+CREATE TABLE DD_PhongBan (
+    MaPB VARCHAR(5) NOT NULL,
+    DiaDiem VARCHAR(100) NOT NULL,
+    CONSTRAINT PK_DD_PhongBan PRIMARY KEY (MaPB, DiaDiem),
+    CONSTRAINT FK_DDPB_PhongBan FOREIGN KEY (MaPB) REFERENCES PhongBan(MaPB)
+);
+
+CREATE TABLE ThanNhan (
+    MaNV VARCHAR(5) NOT NULL,
+    TenTN VARCHAR(30) NOT NULL,
+    Phai VARCHAR(5) NOT NULL,
+    NgaySinh DATE NOT NULL,
+    QuanHe VARCHAR(20) NOT NULL,
+    CONSTRAINT PK_ThanNhan PRIMARY KEY (MaNV, TenTN),
+    CONSTRAINT FK_ThanNhan_NhanVien FOREIGN KEY (MaNV) REFERENCES NhanVien(MaNV)
+);
+
+CREATE TABLE PhanCong (
+    MaNV VARCHAR(5) NOT NULL,
+    MaDA VARCHAR(5) NOT NULL,
+    ThoiGian DECIMAL(5, 1),
+    CONSTRAINT PK_PhanCong PRIMARY KEY (MaNV, MaDA),
+    CONSTRAINT FK_PhanCong_NhanVien FOREIGN KEY (MaNV) REFERENCES NhanVien(MaNV),
+    CONSTRAINT FK_PhanCong_DeAn FOREIGN KEY (MaDA) REFERENCES DeAn(MaDA)
+);
+
+SELECT
+    CONCAT(NV.HoNV, ' ', NV.TenLot, ' ', NV.TenNV) AS TenNhanVien,
+    NV.MaPB,
+    CONCAT(TP.HoNV, ' ', TP.TenLot, ' ', TP.TenNV) AS TenTruongPhong
+FROM NhanVien NV
+JOIN PhongBan PB
+    ON NV.MaPB = PB.MaPB
+JOIN NhanVien TP
+    ON PB.TruongPhong = TP.MaNV;
+
+SELECT NV.MaNV, NV.HoNV, NV.TenLot, NV.TenNV, NV.Luong
+FROM NhanVien NV
+JOIN PhongBan PB 
+    ON NV.MaNV = PB.TruongPhong
+WHERE NV.Luong < (
+        SELECT AVG(NV2.Luong)
+        FROM NhanVien NV2
+        WHERE NV2.MaPB = PB.MaPB
+);
+
+SELECT 
+    D.TenDA,
+    SUM(P.ThoiGian) AS TongGio
+FROM PhanCong P
+JOIN DeAn D
+ON P.MaDA = D.MaDA
+GROUP BY D.TenDA;
+
+SELECT D.TenDA
+FROM DeAn D
+WHERE NOT EXISTS (
+    SELECT *
+    FROM PhongBan PB
+    WHERE NOT EXISTS (
+        SELECT *
+        FROM NhanVien NV
+        JOIN PhanCong PC 
+            ON NV.MaNV = PC.MaNV
+        WHERE NV.MaPB = PB.MaPB
+        AND PC.MaDA = D.MaDA
+    )
+);
